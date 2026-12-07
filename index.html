@@ -16,19 +16,44 @@
       color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
     }
     button:disabled { opacity: .45; cursor: not-allowed; }
+    label { display: block; margin-top: 18px; font-weight: 700; }
+    input[type="text"], select { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 6px; font: inherit; }
+    .checks label { font-weight: 400; margin-top: 10px; }
     #status { min-height: 1.6em; font-weight: 700; }
   </style>
 </head>
 <body>
   <main>
     <h1>Achadinho00</h1>
-    <p>Achadinho00 helps creators upload product videos to TikTok as drafts for review before publishing.</p>
-    <p>The creator remains responsible for reviewing each video, adding product links in TikTok when applicable, and deciding whether to publish it.</p>
+    <p>Achadinho00 helps creators publish product videos directly to TikTok with creator authorization.</p>
+    <p>The creator reviews the title, privacy and interaction settings before posting.</p>
 
     <div class="actions">
       <a class="button" id="connect" href="#">Continue with TikTok</a>
       <button id="upload" type="button">Upload demo video as draft</button>
     </div>
+
+    <section id="direct-post" hidden>
+      <h2>Post to TikTok</h2>
+      <p>Posting to: <strong id="creator-name"></strong></p>
+      <label>Title
+        <input id="title" type="text" maxlength="2200" placeholder="Video title">
+      </label>
+      <label>Privacy
+        <select id="privacy">
+          <option value="">Select privacy</option>
+        </select>
+      </label>
+      <div class="checks">
+        <label><input id="allow-comment" type="checkbox"> Allow comments</label>
+        <label><input id="allow-duet" type="checkbox"> Allow duets</label>
+        <label><input id="allow-stitch" type="checkbox"> Allow stitches</label>
+        <label><input id="consent" type="checkbox"> I confirm this video should be posted to my TikTok account.</label>
+      </div>
+      <div class="actions">
+        <button id="publish" type="button">Publish directly to TikTok</button>
+      </div>
+    </section>
     <p id="status" role="status"></p>
 
     <nav>
@@ -41,6 +66,7 @@
     const WORKER_URL = "https://achadinho00-api.bngamesg.workers.dev";
     const status = document.getElementById("status");
     const uploadButton = document.getElementById("upload");
+    const publishButton = document.getElementById("publish");
     document.getElementById("connect").href = `${WORKER_URL}/auth`;
 
     const params = new URLSearchParams(location.search);
@@ -49,8 +75,37 @@
       sessionStorage.setItem("achadinho_session", hashParams.get("session"));
       history.replaceState(null, "", `${location.pathname}?connected=1`);
     }
+
+    function authHeaders(extra = {}) {
+      const session = sessionStorage.getItem("achadinho_session");
+      return session ? { ...extra, Authorization: `Bearer ${session}` } : extra;
+    }
+
+    async function loadCreator() {
+      const response = await fetch(`${WORKER_URL}/creator-info`, {
+        method: "POST",
+        credentials: "include",
+        headers: authHeaders(),
+      });
+      const data = await response.json();
+      if (!response.ok || data.error?.code !== "ok") {
+        throw new Error(data.error?.message || "Creator information could not be loaded.");
+      }
+      document.getElementById("creator-name").textContent =
+        data.data.creator_nickname || data.data.creator_username || "TikTok account";
+      const privacy = document.getElementById("privacy");
+      for (const option of data.data.privacy_level_options || []) {
+        const element = document.createElement("option");
+        element.value = option;
+        element.textContent = option.replaceAll("_", " ").toLowerCase();
+        privacy.appendChild(element);
+      }
+      document.getElementById("direct-post").hidden = false;
+    }
+
     if (params.get("connected") === "1") {
-      status.textContent = "TikTok connected. You can upload the demo video as a draft.";
+      status.textContent = "TikTok connected.";
+      loadCreator().catch((error) => { status.textContent = error.message; });
     } else if (params.get("connected") === "0") {
       status.textContent = "TikTok connection was not completed.";
     }
@@ -59,11 +114,10 @@
       uploadButton.disabled = true;
       status.textContent = "Uploading demo video to your TikTok inbox...";
       try {
-        const session = sessionStorage.getItem("achadinho_session");
         const response = await fetch(`${WORKER_URL}/upload`, {
           method: "POST",
           credentials: "include",
-          headers: session ? { Authorization: `Bearer ${session}` } : {},
+          headers: authHeaders(),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Upload failed.");
@@ -72,6 +126,41 @@
         status.textContent = error.message;
       } finally {
         uploadButton.disabled = false;
+      }
+    });
+
+    publishButton.addEventListener("click", async () => {
+      const privacy = document.getElementById("privacy").value;
+      if (!privacy) {
+        status.textContent = "Select a privacy level.";
+        return;
+      }
+      if (!document.getElementById("consent").checked) {
+        status.textContent = "Confirm that this video should be posted.";
+        return;
+      }
+      publishButton.disabled = true;
+      status.textContent = "Publishing directly to TikTok...";
+      try {
+        const response = await fetch(`${WORKER_URL}/direct-post`, {
+          method: "POST",
+          credentials: "include",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            title: document.getElementById("title").value,
+            privacy_level: privacy,
+            disable_comment: !document.getElementById("allow-comment").checked,
+            disable_duet: !document.getElementById("allow-duet").checked,
+            disable_stitch: !document.getElementById("allow-stitch").checked,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Direct post failed.");
+        status.textContent = "Direct post started. Check your TikTok profile.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        publishButton.disabled = false;
       }
     });
   </script>
