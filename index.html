@@ -10,6 +10,13 @@
     h1 { font-size: 40px; margin-bottom: 12px; }
     nav { display: flex; gap: 20px; margin-top: 32px; flex-wrap: wrap; }
     a { color: #fe2c55; font-weight: 700; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+    button, .button {
+      border: 0; border-radius: 8px; padding: 12px 18px; background: #161823;
+      color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    #status { min-height: 1.6em; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -17,10 +24,49 @@
     <h1>Achadinho00</h1>
     <p>Achadinho00 helps creators upload product videos to TikTok as drafts for review before publishing.</p>
     <p>The creator remains responsible for reviewing each video, adding product links in TikTok when applicable, and deciding whether to publish it.</p>
+
+    <div class="actions">
+      <a class="button" id="connect" href="#">Continue with TikTok</a>
+      <button id="upload" type="button">Upload demo video as draft</button>
+    </div>
+    <p id="status" role="status"></p>
+
     <nav>
       <a href="terms.html">Terms of Service</a>
       <a href="privacy.html">Privacy Policy</a>
     </nav>
   </main>
+
+  <script>
+    const WORKER_URL = "https://achadinho00-api.bngamesg.workers.dev";
+    const status = document.getElementById("status");
+    const uploadButton = document.getElementById("upload");
+    document.getElementById("connect").href = `${WORKER_URL}/auth`;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("connected") === "1") {
+      status.textContent = "TikTok connected. You can upload the demo video as a draft.";
+    } else if (params.get("connected") === "0") {
+      status.textContent = "TikTok connection was not completed.";
+    }
+
+    uploadButton.addEventListener("click", async () => {
+      uploadButton.disabled = true;
+      status.textContent = "Uploading demo video to your TikTok inbox...";
+      try {
+        const response = await fetch(`${WORKER_URL}/upload`, {
+          method: "POST",
+          credentials: "include",
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Upload failed.");
+        status.textContent = "Draft upload started. Open TikTok inbox notifications to review it.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        uploadButton.disabled = false;
+      }
+    });
+  </script>
 </body>
 </html>
