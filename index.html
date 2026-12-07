@@ -155,11 +155,11 @@
           }),
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Direct post failed.");
+        if (!response.ok) throw new Error(typeof data.error === "string" && data.error ? data.error : JSON.stringify(data));
         status.textContent = `Direct post started. Publish ID: ${data.publish_id || "unknown"}. Check your TikTok profile.`;
         localStorage.setItem("achadinho_last_result", status.textContent);
       } catch (error) {
-        status.textContent = error.message;
+        status.textContent = error.message || "Direct post failed without a message.";
         localStorage.setItem("achadinho_last_result", status.textContent);
       } finally {
         publishButton.disabled = false;
