@@ -44,6 +44,11 @@
     document.getElementById("connect").href = `${WORKER_URL}/auth`;
 
     const params = new URLSearchParams(location.search);
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    if (hashParams.get("session")) {
+      sessionStorage.setItem("achadinho_session", hashParams.get("session"));
+      history.replaceState(null, "", `${location.pathname}?connected=1`);
+    }
     if (params.get("connected") === "1") {
       status.textContent = "TikTok connected. You can upload the demo video as a draft.";
     } else if (params.get("connected") === "0") {
@@ -54,9 +59,11 @@
       uploadButton.disabled = true;
       status.textContent = "Uploading demo video to your TikTok inbox...";
       try {
+        const session = sessionStorage.getItem("achadinho_session");
         const response = await fetch(`${WORKER_URL}/upload`, {
           method: "POST",
           credentials: "include",
+          headers: session ? { Authorization: `Bearer ${session}` } : {},
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Upload failed.");
