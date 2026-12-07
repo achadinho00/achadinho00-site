@@ -104,7 +104,7 @@
     }
 
     if (params.get("connected") === "1") {
-      status.textContent = "TikTok connected.";
+      status.textContent = sessionStorage.getItem("achadinho_last_result") || "TikTok connected.";
       loadCreator().catch((error) => { status.textContent = error.message; });
     } else if (params.get("connected") === "0") {
       status.textContent = "TikTok connection was not completed.";
@@ -156,9 +156,11 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Direct post failed.");
-        status.textContent = "Direct post started. Check your TikTok profile.";
+        status.textContent = `Direct post started. Publish ID: ${data.publish_id || "unknown"}. Check your TikTok profile.`;
+        sessionStorage.setItem("achadinho_last_result", status.textContent);
       } catch (error) {
         status.textContent = error.message;
+        sessionStorage.setItem("achadinho_last_result", status.textContent);
       } finally {
         publishButton.disabled = false;
       }
